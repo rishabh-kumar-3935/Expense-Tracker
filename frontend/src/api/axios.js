@@ -5,9 +5,27 @@ export const getSecureUrl=(url)=>{
 };
 
 const axiosInstance = axios.create({
-    baseURL: import.meta.env.VITE_BACKEND_URL + "/api/v1",
+    baseURL: import.meta.env.VITE_BACKEND_URL || "http://localhost:5000",
     withCredentials:true,
 });
+
+axiosInstance.interceptors.request.use((config) => {
+    if (typeof window !== 'undefined') {
+        const authRaw = window.localStorage.getItem('auth')
+        if (authRaw) {
+            try {
+                const auth = JSON.parse(authRaw)
+                if (auth?.token) {
+                    config.headers = config.headers || {}
+                    config.headers.Authorization = `Bearer ${auth.token}`
+                }
+            } catch (e) {
+                // ignore invalid auth data
+            }
+        }
+    }
+    return config
+}, (error) => Promise.reject(error))
 
 axiosInstance.interceptors.response.use(
     (response)=>response,

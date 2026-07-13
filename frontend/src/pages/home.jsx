@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react'
-import { readIncomeData } from '../utils/financeStorage'
+import axiosInstance from '../api/axios'
 
 const months = [
   'January',
@@ -18,67 +18,53 @@ const months = [
 
 const years = [2024, 2025, 2026]
 
-const sampleIncomes = [
-  { id: 1, source: 'Salary', amount: 4200, date: '2026-06-05' },
-  { id: 2, source: 'Freelance', amount: 950, date: '2026-06-12' },
-  { id: 3, source: 'Bonus', amount: 600, date: '2026-05-25' },
-  { id: 4, source: 'Salary', amount: 4200, date: '2026-05-05' },
-  { id: 5, source: 'Gift', amount: 300, date: '2026-04-18' },
-]
-
-const sampleExpenses = [
-  { id: 1, category: 'Rent', amount: 1200, date: '2026-06-02' },
-  { id: 2, category: 'Groceries', amount: 420, date: '2026-06-04' },
-  { id: 3, category: 'Utilities', amount: 185, date: '2026-06-10' },
-  { id: 4, category: 'Dining Out', amount: 215, date: '2026-06-18' },
-  { id: 5, category: 'Transport', amount: 95, date: '2026-06-20' },
-  { id: 6, category: 'Subscriptions', amount: 45, date: '2026-06-22' },
-  { id: 7, category: 'Entertainment', amount: 160, date: '2026-05-14' },
-  { id: 8, category: 'Groceries', amount: 410, date: '2026-05-08' },
-]
-
 function Home() {
   const today = new Date()
   const [selectedMonth, setSelectedMonth] = useState(today.getMonth())
   const [selectedYear, setSelectedYear] = useState(today.getFullYear())
   const [monthlyBudget, setMonthlyBudget] = useState(5000)
   const [savedEntry, setSavedEntry] = useState(null)
+  const [savedExpenseEntry, setSavedExpenseEntry] = useState(null)
 
   const monthLabel = months[selectedMonth]
 
   useEffect(() => {
-    const entry = readIncomeData(selectedMonth, selectedYear)
+    const loadDashboard = async () => {
+      try {
+        const [incomeResponse, expenseResponse] = await Promise.all([
+          axiosInstance.get('/api/income', { params: { month: selectedMonth, year: selectedYear } }),
+          axiosInstance.get('/api/expense', { params: { month: selectedMonth, year: selectedYear } }),
+        ])
 
-    if (entry) {
-      setSavedEntry(entry)
-      setMonthlyBudget(entry.budget ?? 5000)
-    } else {
-      setSavedEntry(null)
-      setMonthlyBudget(5000)
+        const incomeEntry = incomeResponse.data?.entry ?? null
+        const expenseEntry = expenseResponse.data?.entry ?? null
+
+        setSavedEntry(incomeEntry)
+        setMonthlyBudget(incomeEntry?.budget ?? 5000)
+        setSavedExpenseEntry(expenseEntry)
+      } catch (error) {
+        setSavedEntry(null)
+        setMonthlyBudget(5000)
+        setSavedExpenseEntry(null)
+      }
     }
+
+    loadDashboard()
   }, [selectedMonth, selectedYear])
 
   const filteredIncome = useMemo(() => {
-    if (savedEntry) {
-      return [
-        { id: 'job', source: 'Job income', amount: Number(savedEntry.jobIncome || 0), date: `${selectedYear}-${selectedMonth + 1}-01` },
-        { id: 'business', source: 'Business income', amount: Number(savedEntry.businessIncome || 0), date: `${selectedYear}-${selectedMonth + 1}-01` },
-        { id: 'other', source: 'Other income', amount: Number(savedEntry.otherIncome || 0), date: `${selectedYear}-${selectedMonth + 1}-01` },
-      ]
-    }
+    if (!savedEntry) return []
 
-    return sampleIncomes.filter((item) => {
-      const date = new Date(item.date)
-      return date.getMonth() === selectedMonth && date.getFullYear() === selectedYear
-    })
+    return [
+      { id: 'job', source: 'Job income', amount: Number(savedEntry.jobIncome || 0), date: `${selectedYear}-${selectedMonth + 1}-01` },
+      { id: 'business', source: 'Business income', amount: Number(savedEntry.businessIncome || 0), date: `${selectedYear}-${selectedMonth + 1}-01` },
+      { id: 'other', source: 'Other income', amount: Number(savedEntry.otherIncome || 0), date: `${selectedYear}-${selectedMonth + 1}-01` },
+    ]
   }, [selectedMonth, selectedYear, savedEntry])
 
   const filteredExpenses = useMemo(() => {
-    return sampleExpenses.filter((item) => {
-      const date = new Date(item.date)
-      return date.getMonth() === selectedMonth && date.getFullYear() === selectedYear
-    })
-  }, [selectedMonth, selectedYear])
+    return savedExpenseEntry?.expenses ?? []
+  }, [savedExpenseEntry])
 
   const monthlyIncome = useMemo(
     () => filteredIncome.reduce((sum, item) => sum + item.amount, 0),

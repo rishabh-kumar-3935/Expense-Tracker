@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { readExpenseData, readIncomeData } from '../utils/financeStorage'
+import axiosInstance from '../api/axios'
 
 const months = [
   'January',
@@ -31,8 +31,20 @@ function Chart() {
   const [expenseData, setExpenseData] = useState(null)
 
   useEffect(() => {
-    setIncomeData(readIncomeData(selectedMonth, selectedYear))
-    setExpenseData(readExpenseData(selectedMonth, selectedYear))
+    async function fetchChartData() {
+      try {
+        const { data } = await axiosInstance.get('/api/chart', {
+          params: { month: selectedMonth, year: selectedYear },
+        })
+        setIncomeData(data.income)
+        setExpenseData(data.expense)
+      } catch (error) {
+        setIncomeData(null)
+        setExpenseData(null)
+      }
+    }
+
+    fetchChartData()
   }, [selectedMonth, selectedYear])
 
   const monthlyIncome = useMemo(() => {

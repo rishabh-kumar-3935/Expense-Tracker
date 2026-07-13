@@ -1,13 +1,12 @@
 import React ,{useState}from 'react'
 import {useNavigate,Link} from 'react-router-dom'
-import {Mail,Lock,ArrowRight, AlertCircle,Camera,Eye,EyeOff,Loader2} from 'lucide-react'
+import {Mail,Lock,ArrowRight, AlertCircle,Eye,EyeOff,Loader2} from 'lucide-react'
 import toast from 'react-hot-toast'
 import axiosInstance from '../api/axios'
+import notebookIcon from '../assets/open-notebook-pen-2.svg'
 
 function Signup(){
     const [formData, setFormData] = useState({fullName: '',email: '',username:'',password: '',})
-    const [avatar, setAvatar] = useState(null)
-    const [coverImage, setCoverImage] = useState(null)
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
     const [showPassword, setShowPassword] = useState(false)
@@ -37,13 +36,6 @@ function Signup(){
 
     const handleSubmit = async (e)=>{
         e.preventDefault();
-        if(!avatar){
-            const msg= "Profile picture is required";
-            setError(msg);
-            toast.error(msg);
-            return;
-        }
-
         if(strength.score < 3){
             const msg = "Please create a stronger password meeting the criteria.";
             setError(msg);
@@ -54,17 +46,15 @@ function Signup(){
         setLoading(true);
         setError("");
 
-        const data= new FormData();
-        data.append("fullName",formData.fullName);
-        data.append("email",formData.email);
-        data.append("username",formData.username);
-        data.append("password" ,formData.password);
-        data.append("avatar", avatar);
-        if(coverImage) data.append("coverImage", coverImage);
-
+        const payload = {
+          fullName: formData.fullName,
+          email: formData.email,
+          username: formData.username,
+          password: formData.password,
+        }
 
         try{
-            const res=await axiosInstance.post("/users/register",data);
+          const res = await axiosInstance.post("/api/auth/signup", payload, { headers: { 'Content-Type': 'application/json' } });
 
             if(res.status===200 || res.status === 201 || res.data?.success){
                 toast.success("Welcome to Expense tracker ! Please login.");
@@ -111,34 +101,13 @@ return (
             <div className="absolute inset-0 bg-blue-600 rounded-2xl blur-xl opacity-30"></div>
 
             {/* The Icon: Abstract Play + Pulse P (Geometric Design) */}
-            <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_0_10px_rgba(59,130,246,0.3)]">
-    <defs>
-      <linearGradient id="greenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%"  />
-        <stop offset="100%" stopColor="#1ca332" />
-      </linearGradient>
-    </defs>
-    <circle cx="50" cy="50" r="44" fill="url(#greenGrad)" />
-    <path
-      d="M38 30 L68 50 L38 70 Z"
-      fill="white"
-      transform="translate(-2 0)"
-    />
-    <path
-      d="M55 28 L55 72"
-      stroke="white"
-      strokeWidth="8"
-      strokeLinecap="round"
-    />
-  </svg>
+               <img src={notebookIcon} alt="Open notebook logo" className="w-full h-full object-contain drop-shadow-[0_0_10px_rgba(59,130,246,0.3)]" /> 
           </div>
 
           <h2 className="text-3xl md:text-4xl font-black text-white tracking-tighter leading-none flex items-center italic">
-            PLAY<span className="text-green-500 ml-1">COMMUNITY</span>
+            EXPENSE<span className="text-green-500 ml-1">TRACKER</span>
           </h2>
-          <p className="text-zinc-600 text-[9px] font-bold uppercase tracking-[0.4em] mt-2 italic">
-            Premium Studio Creator Hub Registration
-          </p>
+         
         </div>
 
         {error && (
@@ -151,13 +120,13 @@ return (
         <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2 text-left">
-              <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">
+              <label className="text-[10px] font-black uppercase text-zinc-400 ml-2 tracking-widest">
                 Full Name
               </label>
               <input
                 type="text"
                 placeholder="name...."
-                className="w-full bg-black/40 border border-white/5 p-4 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
+                className="w-full bg-black/40 border border-white/4 p-4 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
                 onChange={(e) =>
                   setFormData({ ...formData, fullName: e.target.value })
                 }
@@ -165,13 +134,13 @@ return (
               />
             </div>
             <div className="space-y-2 text-left">
-              <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">
+              <label className="text-[10px] font-black uppercase text-zinc-400 ml-2 tracking-widest">
                 Username
               </label>
               <input
                 type="text"
                 placeholder="unique_handle"
-                className={`w-full bg-black/40 border p-4 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700 ${
+                className={`w-full bg-black/40 border border-white p-4 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700 ${
                   error.toLowerCase().includes("username") ? "border-red-500/50" : "border-white/5"
                 }`}
                 onChange={(e) =>
@@ -183,13 +152,13 @@ return (
           </div>
 
           <div className="space-y-2 text-left">
-            <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">
+            <label className="text-[10px] font-black uppercase text-zinc-400 ml-2 tracking-widest">
               Email Address
             </label>
             <input
               type="email"
               placeholder="you@example.com"
-              className={`w-full bg-black/40 border p-4 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700 ${
+              className={`w-full bg-black/40 border border-white p-4 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700 ${
                 error.toLowerCase().includes("email") ? "border-red-500/50" : "border-white/5"
               }`}
               onChange={(e) =>
@@ -202,7 +171,7 @@ return (
           {/* Updated Security Block with Strength Meter and Visibility Eye Toggle */}
           <div className="space-y-2 text-left">
             <div className="flex justify-between items-center">
-              <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">
+              <label className="text-[10px] font-black uppercase text-zinc-400 ml-2 tracking-widest">
                 Security
               </label>
               {strength.text && (
@@ -216,7 +185,7 @@ return (
                 type={showPassword ? "text" : "password"}
                 placeholder="Min. 8 characters"
                 autoComplete="new-password"
-                className="w-full bg-black/40 border border-white/5 p-4 pr-12 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
+                className="w-full bg-black/40 border border-white p-4 pr-12 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
                 onChange={(e) =>
                   setFormData({ ...formData, password: e.target.value })
                 }
@@ -250,48 +219,7 @@ return (
           </div>
 
           {/* File Uploads */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="space-y-2 text-left">
-              <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">
-                Profile Avatar*
-              </label>
-              <label className="flex items-center gap-3 w-full bg-black/40 border border-white/5 p-3 rounded-2xl cursor-pointer hover:border-blue-500/30 transition-all">
-                <div className="p-2 bg-blue-600/10 rounded-xl text-blue-500">
-                  <Camera size={18} />
-                </div>
-                <span className="text-[11px] text-zinc-500 font-bold truncate">
-                  {avatar ? avatar.name : "Select Image"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setAvatar(e.target.files[0])}
-                  required
-                />
-              </label>
-            </div>
-
-            <div className="space-y-2 text-left">
-              <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">
-                Cover (Optional)
-              </label>
-              <label className="flex items-center gap-3 w-full bg-black/40 border border-white/5 p-3 rounded-2xl cursor-pointer hover:border-zinc-500/30 transition-all">
-                <div className="p-2 bg-zinc-800 rounded-xl text-zinc-500">
-                  <Camera size={18} />
-                </div>
-                <span className="text-[11px] text-zinc-500 font-bold truncate">
-                  {coverImage ? coverImage.name : "Select Image"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setCoverImage(e.target.files[0])}
-                />
-              </label>
-            </div>
-          </div>
+          {/* removed avatar/cover image inputs - sending JSON payload only */}
 
           <button
             type="submit"
@@ -302,7 +230,7 @@ return (
               <Loader2 className="animate-spin" size={18} />
             ) : (
               <>
-                Join the PLAYCOMMUNITY{" "}
+                Join the EXPENSE_TRACKER{" "}
                 <ArrowRight
                   size={14}
                   className="group-hover:translate-x-1 transition-transform"
@@ -319,7 +247,7 @@ return (
               to="/login"
               className="text-green-500 hover:text-green-400 ml-1"
             >
-              Login TO PLAYCOMMUNITY
+              Login TO EXPENSE_TRACKER
             </Link>
           </p>
         </div>

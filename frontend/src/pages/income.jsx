@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { readIncomeData, saveIncomeData } from '../utils/financeStorage'
+import axiosInstance from '../api/axios'
 
 const months = [
   'January',
@@ -30,25 +30,34 @@ function Income() {
   const [isEditing, setIsEditing] = useState(true)
   const [statusMessage, setStatusMessage] = useState('')
 
-  const loadStoredEntry = () => {
-    const entry = readIncomeData(selectedMonth, selectedYear)
-    if (entry) {
-      setHasSavedData(true)
-      setMonthlyBudget(entry.budget ?? 5000)
-      setJobIncome(entry.jobIncome ?? '')
-      setBusinessIncome(entry.businessIncome ?? '')
-      setOtherIncome(entry.otherIncome ?? '')
-      setIsEditing(false)
-      setStatusMessage('Loaded saved income data for this month.')
-    } else {
-      setHasSavedData(false)
-      setMonthlyBudget(5000)
-      setJobIncome('')
-      setBusinessIncome('')
-      setOtherIncome('')
-      setIsEditing(true)
-      setStatusMessage('No income data saved for this month yet.')
+  const loadStoredEntry = async () => {
+    try {
+      const { data } = await axiosInstance.get('/api/income', {
+        params: { month: selectedMonth, year: selectedYear },
+      })
+
+      const entry = data?.entry
+      if (entry) {
+        setHasSavedData(true)
+        setMonthlyBudget(entry.budget ?? 5000)
+        setJobIncome(entry.jobIncome ?? '')
+        setBusinessIncome(entry.businessIncome ?? '')
+        setOtherIncome(entry.otherIncome ?? '')
+        setIsEditing(false)
+        setStatusMessage('Loaded saved income data for this month from the server.')
+        return
+      }
+    } catch (error) {
+      setStatusMessage(error?.response?.data?.message || 'Unable to load income data from the server.')
     }
+
+    setHasSavedData(false)
+    setMonthlyBudget(5000)
+    setJobIncome('')
+    setBusinessIncome('')
+    setOtherIncome('')
+    setIsEditing(true)
+    setStatusMessage('No income data saved for this month yet.')
   }
 
   useEffect(() => {
@@ -56,19 +65,27 @@ function Income() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedMonth, selectedYear])
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault()
     const payload = {
+      month: selectedMonth,
+      year: selectedYear,
       budget: Number(monthlyBudget),
       jobIncome: Number(jobIncome),
       businessIncome: Number(businessIncome),
       otherIncome: Number(otherIncome),
     }
 
-    saveIncomeData(selectedMonth, selectedYear, payload)
-    setHasSavedData(true)
-    setIsEditing(false)
-    setStatusMessage('Income data saved successfully.')
+    try {
+      const { data } = await axiosInstance.post('/api/income', payload)
+      setHasSavedData(true)
+      setIsEditing(false)
+      setStatusMessage(data?.message || 'Income data saved successfully.')
+    } catch (error) {
+      setHasSavedData(false)
+      setIsEditing(false)
+      setStatusMessage(error?.response?.data?.message || 'Unable to save income data to the server.')
+    }
   }
 
   const totalIncome =

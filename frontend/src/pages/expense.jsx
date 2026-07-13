@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { readExpenseData, saveExpenseData } from '../utils/financeStorage'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import axiosInstance from '../api/axios'
 
 const months = [
   'January',
@@ -38,20 +38,62 @@ function Expense() {
   const [statusMessage, setStatusMessage] = useState('')
 
   const monthLabel = months[selectedMonth]
+  const requestIdRef = useRef(0)
 
-  const loadStoredEntry = () => {
-    const entry = readExpenseData(selectedMonth, selectedYear)
+  const loadStoredEntry = async () => {
+    const requestId = ++requestIdRef.current
+    const isLatestRequest = () => requestId === requestIdRef.current
 
-    if (entry) {
-      setHasSavedData(true)
-      setMonthlyBudget(entry.budget ?? 5000)
-      setExpenseItems(entry.expenses ?? [])
-      setStatusMessage('Loaded saved expense data for this month.')
-    } else {
+    const authRaw = typeof window !== 'undefined' ? window.localStorage.getItem('auth') : null
+    const authToken = authRaw ? (() => {
+      try {
+        return JSON.parse(authRaw)?.token
+      } catch (e) {
+        return null
+      }
+    })() : null
+
+    if (!authToken) {
+      if (!isLatestRequest()) return
+      setHasSavedData(false)
+      setMonthlyBudget(5000)
+      setExpenseItems([])
+      setStatusMessage('Please login to load expense data from the server.')
+      return
+    }
+
+    try {
+      const { data } = await axiosInstance.get('/api/expense', {
+        params: { month: selectedMonth, year: selectedYear },
+      })
+
+      if (!isLatestRequest()) return
+
+      const entry = data?.entry
+      if (entry) {
+        setHasSavedData(true)
+        setMonthlyBudget(entry.budget ?? 5000)
+        setExpenseItems(entry.expenses ?? [])
+        setStatusMessage('Loaded saved expense data from the server.')
+        return
+      }
+
       setHasSavedData(false)
       setMonthlyBudget(5000)
       setExpenseItems([])
       setStatusMessage('No expense data saved for this month yet.')
+    } catch (error) {
+      if (!isLatestRequest()) return
+
+      if (error.response?.status === 401) {
+        setStatusMessage('Server authentication failed. Please log in again.')
+      } else {
+        setStatusMessage(error?.response?.data?.message || 'Unable to load expense data from the server.')
+      }
+
+      setHasSavedData(false)
+      setMonthlyBudget(5000)
+      setExpenseItems([])
     }
   }
 
@@ -104,7 +146,7 @@ function Expense() {
     )
   }
 
-  const handleUpdate = () => {
+  const handleUpdate = async () => {
     const nextItems = itemDescription && itemAmount && itemDate
       ? selectedItemId
         ? expenseItems.map((item) =>
@@ -125,16 +167,27 @@ function Expense() {
           }]
       : expenseItems
 
-    saveExpenseData(selectedMonth, selectedYear, {
+    const payload = {
+      month: selectedMonth,
+      year: selectedYear,
       budget: Number(monthlyBudget),
       expenses: nextItems,
-    })
+    }
 
-    setExpenseItems(nextItems)
-    setHasSavedData(true)
-    setStatusMessage('Expense data updated successfully.')
-    setShowItemForm(false)
-    clearItemInputs()
+    try {
+      const { data } = await axiosInstance.post('/api/expense', payload)
+      setExpenseItems(nextItems)
+      setHasSavedData(true)
+      setStatusMessage(data?.message || 'Expense data updated successfully.')
+      setShowItemForm(false)
+      clearItemInputs()
+    } catch (error) {
+      setExpenseItems(nextItems)
+      setHasSavedData(false)
+      setStatusMessage(error?.response?.data?.message || 'Unable to save expense data to the server.')
+      setShowItemForm(false)
+      clearItemInputs()
+    }
   }
 
   const totalExpense = useMemo(

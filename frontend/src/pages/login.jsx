@@ -4,6 +4,7 @@ import { useNavigate,Link} from 'react-router-dom'
 import {Mail,Lock,ArrowRight,AlertCircle} from 'lucide-react'
 import toast from 'react-hot-toast'
 import axiosInstance from '../api/axios'
+import notebookIcon from '../assets/open-notebook-pen-2.svg'
 import {login as authLogin} from '../store/authSlice'
 
 function Login(){
@@ -19,9 +20,16 @@ function Login(){
         setError('')
 
         try {
-            const response = await axiosInstance.post('/users/login', formData)
+            const response = await axiosInstance.post('/api/auth/login', formData)
             const user = response.data?.user || response.data
-            dispatch(authLogin(user))
+            const token = response.data?.token || null
+            // persist auth to localStorage by dispatching payload with user and token
+            dispatch(authLogin({ user, token }))
+            try{
+                if(typeof window !== 'undefined'){
+                    window.localStorage.setItem('auth', JSON.stringify({ status:true, userData: user, token }))
+                }
+            }catch(e){}
             toast.success('Login successful')
             navigate('/')
         } catch (err) {
@@ -44,35 +52,13 @@ function Login(){
                         {/* Background Soft Glow */}
                         <div className='absolute inset-0 bg-blue-600 rounded-2xl blur-xl opacity-30'></div>
 
-                        {/* The Icon: Abstract Play + Pulse P (Geometric Design) */}
-                        <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_0_10px_rgba(59,130,246,0.3)]">
-                            <defs>
-                                <linearGradient id="greenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" />
-                                    <stop offset="100%" stopColor="#1ca332" />
-                                </linearGradient>
-                            </defs>
-                            <circle cx="50" cy="50" r="44" fill="url(#greenGrad)" />
-                            <path
-                                d="M38 30 L68 50 L38 70 Z"
-                                fill="white"
-                                transform="translate(-2 0)"
-                            />
-                            <path
-                                d="M55 28 L55 72"
-                                stroke="white"
-                                strokeWidth="8"
-                                strokeLinecap="round"
-                            />
-                        </svg>
+                        <img src={notebookIcon} alt="Open notebook logo" className="w-full h-full object-contain drop-shadow-[0_0_10px_rgba(59,130,246,0.3)]" /> 
                     </div>
 
                     <h2 className="text-3xl font-black text-white tracking-tighter leading-none flex items-center">
-                        PLAY<span className="text-green-500 ml-1">COMMUNITY</span>
+                        EXPENSE<span className="text-green-500 ml-1">TRACKER</span>
                     </h2>
-                    <p className="text-zinc-600 text-[9px] font-bold uppercase tracking-[0.4em] mt-2 italic">
-                        Premium Studio Authenticate
-                    </p>
+                
                 </div>
 
                 {error && (
@@ -84,13 +70,14 @@ function Login(){
 
                 <form onSubmit={handleSubmit} className="space-y-5 relative z-10">
                     <div className="space-y-2 text-left">
-                        <label className="text-[10px] font-black uppercase text-zinc-600 ml-2 tracking-widest">Credentials</label>
+                        <label className="text-[10px] font-black uppercase text-zinc-400 ml-2 tracking-widest">Credentials</label>
                         <div className="relative group">
                             <Mail size={18} className="absolute left-4 top-4 text-zinc-600 group-focus-within:text-blue-500 transition-colors" />
                             <input
                                 type="text"
+                                autoComplete="email"
                                 placeholder="Username or email"
-                                className="w-full bg-black/40 border border-white/5 p-4 pl-12 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
+                                className="w-full bg-black/40 border border-white p-4 pl-12 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
                                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                                 required
                             />
@@ -99,15 +86,16 @@ function Login(){
 
                     <div className="space-y-2 text-left">
                         <div className="flex justify-between items-center px-2">
-                            <label className="text-[10px] font-black uppercase text-zinc-600 tracking-widest">Security</label>
-                            <Link to="#" className="text-[10px] font-black uppercase text-blue-500 hover:text-blue-400 tracking-tighter">Forgot?</Link>
+                            <label className="text-[10px] font-black uppercase text-zinc-400 tracking-widest">Security</label>
+                            <Link to="#" className="text-[10px] font-black uppercase text-green-500 hover:text-blue-400 tracking-tighter">Forgot?</Link>
                         </div>
                         <div className="relative group">
                             <Lock size={18} className="absolute left-4 top-4 text-zinc-600 group-focus-within:text-blue-500 transition-colors" />
                             <input
                                 type="password"
+                                autoComplete="current-password"
                                 placeholder="Password"
-                                className="w-full bg-black/40 border border-white/5 p-4 pl-12 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
+                                className="w-full bg-black/40 border border-white p-4 pl-12 rounded-2xl focus:border-green-600/50 outline-none transition-all text-sm font-medium text-white placeholder:text-zinc-700"
                                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                                 required
                             />
@@ -128,7 +116,7 @@ function Login(){
 
                 <div className="mt-10 pt-8 border-t border-white/5 text-center relative z-10">
                     <p className="text-zinc-500 text-[11px] font-black tracking-widest uppercase italic">
-                        New to PLAYCOMMUNITY? <Link to="/signup" className="text-green-200 hover:text-green-500 ml-1">Create account</Link>
+                        New to EXPENSE_TRACKER? <Link to="/signup" className="text-green-200 hover:text-green-500 ml-1">Create account</Link>
                     </p>
                 </div>
             </div>
