@@ -1,80 +1,66 @@
 import pool from "../db/mysql.js";
 
-function parseAmount(value) {
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? numericValue : 0;
-}
-
 export async function getIncome(req, res) {
-  const userId = req.user?.userId;
-  const month = Number(req.query.month);
-  const year = Number(req.query.year);
-
-  if (!userId) {
-    return res.status(401).json({ message: "Authentication required." });
-  }
-
-  if (!Number.isInteger(month) || month < 0 || month > 11) {
-    return res.status(400).json({ message: "Month must be between 0 and 11." });
-  }
-
-  if (!Number.isInteger(year) || year < 2000) {
-    return res.status(400).json({ message: "Year must be a valid 4-digit year." });
-  }
-
   try {
+    const userId = req.user?.userId;
+    const month = Number(req.query.month);
+    const year = Number(req.query.year);
+
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    if (!Number.isInteger(month) || month < 0 || month > 11)
+      return res.status(400).json({ message: "Invalid month" });
+    if (!Number.isInteger(year) || year < 2000)
+      return res.status(400).json({ message: "Invalid year" });
+
     const [rows] = await pool.query(
-      "SELECT id, user_id, month, year, budget, job_income, business_income, other_income, created_at, updated_at FROM incomes WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
+      "SELECT id, month, year, budget, job_income, business_income, other_income FROM incomes WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
       [userId, month, year]
     );
 
-    const entry = rows[0]
-      ? {
-          id: rows[0].id,
-          month: rows[0].month,
-          year: rows[0].year,
-          budget: Number(rows[0].budget),
-          jobIncome: Number(rows[0].job_income),
-          businessIncome: Number(rows[0].business_income),
-          otherIncome: Number(rows[0].other_income),
-          createdAt: rows[0].created_at,
-          updatedAt: rows[0].updated_at,
-        }
-      : null;
-    return res.json({ message: "Income entry fetched successfully.", entry });
+    if (!rows[0]) {
+      return res.json({ message: "ok", entry: null });
+    }
 
-  } catch (error) {
-    console.error("Get income error:", error);
-    return res.status(500).json({ message: "Unable to fetch income data.", error: error.message });
+    const row = rows[0];
+    return res.json({
+      message: "ok",
+      entry: {
+        id: row.id,
+        month: row.month,
+        year: row.year,
+        budget: Number(row.budget),
+        jobIncome: Number(row.job_income),
+        businessIncome: Number(row.business_income),
+        otherIncome: Number(row.other_income),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }
+    });
+  } catch (err) {
+    console.error("get income:", err);
+    return res.status(500).json({ message: "Failed to fetch" });
   }
 }
 
 export async function saveIncome(req, res) {
-  const userId = req.user?.userId;
-
-  const { month, year, budget, jobIncome, businessIncome, otherIncome } = req.body;
-
-  if (!userId) {
-    return res.status(401).json({ message: "Authentication required." });
-  }
-
-  if (!Number.isInteger(Number(month)) || Number(month) < 0 || Number(month) > 11) {
-    return res.status(400).json({ message: "Month must be between 0 and 11." });
-  }
-
-  if (!Number.isInteger(Number(year)) || Number(year) < 2000) {
-    return res.status(400).json({ message: "Year must be a valid 4-digit year." });
-  }
-
   try {
-    const normalizedMonth = Number(month);
-    const normalizedYear = Number(year);
-    const normalizedBudget = parseAmount(budget);
-    const normalizedJobIncome = parseAmount(jobIncome);
-    const normalizedBusinessIncome = parseAmount(businessIncome);
-    const normalizedOtherIncome = parseAmount(otherIncome);
+    const userId = req.user?.userId;
+    const { month, year, budget, jobIncome, businessIncome, otherIncome } = req.body;
 
-    const [result] = await pool.query(
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    if (!Number.isInteger(Number(month)) || Number(month) < 0 || Number(month) > 11)
+      return res.status(400).json({ message: "Invalid month" });
+    if (!Number.isInteger(Number(year)) || Number(year) < 2000)
+      return res.status(400).json({ message: "Invalid year" });
+
+    const m = Number(month);
+    const y = Number(year);
+    const b = Number(budget) || 0;
+    const job = Number(jobIncome) || 0;
+    const business = Number(businessIncome) || 0;
+    const other = Number(otherIncome) || 0;
+
+    await pool.query(
       `INSERT INTO incomes (user_id, month, year, budget, job_income, business_income, other_income)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
@@ -82,43 +68,35 @@ export async function saveIncome(req, res) {
          job_income = VALUES(job_income),
          business_income = VALUES(business_income),
          other_income = VALUES(other_income)`,
-      [
-        userId,
-        normalizedMonth,
-        normalizedYear,
-        normalizedBudget,
-        normalizedJobIncome,
-        normalizedBusinessIncome,
-        normalizedOtherIncome,
-      ]
+      [userId, m, y, b, job, business, other]
     );
-     
 
     const [rows] = await pool.query(
-      "SELECT id, user_id, month, year, budget, job_income, business_income, other_income, created_at, updated_at FROM incomes WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
-      [userId, normalizedMonth, normalizedYear]
+      "SELECT id, month, year, budget, job_income, business_income, other_income, created_at, updated_at FROM incomes WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
+      [userId, m, y]
     );
 
-    const entry = rows[0]
+    const row = rows[0];
+    const entry = row
       ? {
-          id: rows[0].id,
-          month: rows[0].month,
-          year: rows[0].year,
-          budget: Number(rows[0].budget),
-          jobIncome: Number(rows[0].job_income),
-          businessIncome: Number(rows[0].business_income),
-          otherIncome: Number(rows[0].other_income),
-          createdAt: rows[0].created_at,
-          updatedAt: rows[0].updated_at,
+          id: row.id,
+          month: row.month,
+          year: row.year,
+          budget: Number(row.budget),
+          jobIncome: Number(row.job_income),
+          businessIncome: Number(row.business_income),
+          otherIncome: Number(row.other_income),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
         }
       : null;
 
-    return res.status(result.insertId ? 201 : 200).json({
-      message: "Income entry saved successfully.",
+    return res.json({
+      message: "Saved",
       entry,
     });
-  } catch (error) {
-    console.error("Save income error:", error);
-    return res.status(500).json({ message: "Unable to save income data.", error: error.message });
+  } catch (err) {
+    console.error("save income:", err);
+    return res.status(500).json({ message: "Failed to save" });
   }
 }

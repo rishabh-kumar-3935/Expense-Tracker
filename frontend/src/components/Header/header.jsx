@@ -18,8 +18,8 @@ function Header() {
       <div className="flex items-center gap-4">
         <div className="w-12"><img src={notebookIcon} alt="Open notebook logo" className="w-full h-full object-contain drop-shadow-[0_0_10px_rgba(59,130,246,0.3)]" /> </div>
         <span className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 bg-clip-text text-transparent font-extrabold">
-  EXPENSE TRACKER
-</span>
+            EXPENSE TRACKER
+         </span>
        
       </div>
        <nav className="flex items-center  ml-auto gap-6">
@@ -61,13 +61,13 @@ function Header() {
             <>
               <Link
                 to="/signup"
-                className="m-6 px-4 py-2 rounded-2xl bg-zinc-500 text-sm text-white/90 hover:bg-white/10 transition"
+                className="m-2 px-4 py-2 rounded-2xl bg-zinc-500 text-sm text-white/90 hover:bg-white/10 transition"
               >
                 Signup
               </Link>
               <Link
                 to="/login"
-                className="m-8 px-4 py-2 rounded-2xl text-sm text-white/90 bg-zinc-500 hover:bg-white/10 transition"
+                className="m-4 px-4 py-2 rounded-2xl text-sm text-white/90 bg-zinc-500 hover:bg-white/10 transition"
               >
                 Login
               </Link>

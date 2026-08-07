@@ -1,148 +1,122 @@
 import pool from "../db/mysql.js";
 
-function parseAmount(value) {
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? numericValue : 0;
-}
-
-function parseExpenseItems(items) {
-  let parsedItems = items
-  if (typeof parsedItems === 'string') {
-    try {
-      parsedItems = JSON.parse(parsedItems)
-    } catch (err) {
-      return []
-    }
-  }
-  if (!Array.isArray(parsedItems)) return []
-  return parsedItems.map((item) => ({
-    id: item?.id ?? Date.now(),
-    category: String(item?.category ?? "").trim(),
-    amount: parseAmount(item?.amount),
-    date: String(item?.date ?? ""),
-  }))
-}
-
-function parseJsonColumn(value) {
-  if (!value) return []
-  if (typeof value === 'string') {
-    try {
-      return JSON.parse(value)
-    } catch (err) {
-      return []
-    }
-  }
-  return value
-}
-
 export async function getExpense(req, res) {
-  const userId = req.user?.userId;
-  const month = Number(req.query.month);
-  const year = Number(req.query.year);
-
-  if (!userId) {
-    return res.status(401).json({ message: "Authentication required." });
-  }
-
-  if (!Number.isInteger(month) || month < 0 || month > 11) {
-    return res.status(400).json({ message: "Month must be between 0 and 11." });
-  }
-
-  if (!Number.isInteger(year) || year < 2000) {
-    return res.status(400).json({ message: "Year must be a valid 4-digit year." });
-  }
-
   try {
+    const userId = req.user?.userId;
+    const month = Number(req.query.month);
+    const year = Number(req.query.year);
+
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    if (!Number.isInteger(month) || month < 0 || month > 11) 
+      return res.status(400).json({ message: "Invalid month" });
+    if (!Number.isInteger(year) || year < 2000) 
+      return res.status(400).json({ message: "Invalid year" });
+
     const [rows] = await pool.query(
-      "SELECT id, user_id, month, year, budget, expenses_json, created_at, updated_at FROM expenses WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
+      "SELECT id, month, year, budget, expenses_json FROM expenses WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
       [userId, month, year]
     );
 
-    const entry = rows[0]
-      ? {
-          id: rows[0].id,
-          month: rows[0].month,
-          year: rows[0].year,
-          budget: Number(rows[0].budget),
-          expenses: parseJsonColumn(rows[0].expenses_json),
-          createdAt: rows[0].created_at,
-          updatedAt: rows[0].updated_at,
-        }
-      : null;
+    if (!rows[0]) {
+      return res.json({ message: "ok", entry: null });
+    }
 
-    return res.json({ message: "Expense entry fetched successfully.", entry });
-  } catch (error) {
-    console.error("Get expense error:", error);
-    return res.status(500).json({ message: "Unable to fetch expense data.", error: error.message });
+    const row = rows[0];
+    let expenses = [];
+    try {
+      expenses = typeof row.expenses_json === 'string' ? JSON.parse(row.expenses_json) : row.expenses_json;
+    } catch (e) {
+      expenses = [];
+    }
+
+    return res.json({
+      message: "ok",
+      entry: {
+        id: row.id,
+        month: row.month,
+        year: row.year,
+        budget: Number(row.budget),
+        expenses,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }
+    });
+  } catch (err) {
+    console.error("get expense:", err);
+    return res.status(500).json({ message: "Failed to fetch" });
   }
 }
 
 export async function saveExpense(req, res) {
-  const userId = req.user?.userId;
-  const { month, year, budget, expenses } = req.body;
-
-  if (!userId) {
-    return res.status(401).json({ message: "Authentication required." });
-  }
-
-  if (!Number.isInteger(Number(month)) || Number(month) < 0 || Number(month) > 11) {
-    return res.status(400).json({ message: "Month must be between 0 and 11." });
-  }
-
-  if (!Number.isInteger(Number(year)) || Number(year) < 2000) {
-    return res.status(400).json({ message: "Year must be a valid 4-digit year." });
-  }
-
   try {
-    const normalizedMonth = Number(month);
-    const normalizedYear = Number(year);
-    const normalizedBudget = parseAmount(budget);
-    const normalizedExpenses = parseExpenseItems(expenses);
-    const expensesJson = JSON.stringify(normalizedExpenses);
+    const userId = req.user?.userId;
+    const { month, year, budget, expenses } = req.body;
 
-    console.log('saveExpense payload', {
-      userId,
-      normalizedMonth,
-      normalizedYear,
-      normalizedBudget,
-      expensesType: typeof expenses,
-      expenses,
-      normalizedExpenses,
-      expensesJson,
-    });
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+    if (!Number.isInteger(Number(month)) || Number(month) < 0 || Number(month) > 11)
+      return res.status(400).json({ message: "Invalid month" });
+    if (!Number.isInteger(Number(year)) || Number(year) < 2000)
+      return res.status(400).json({ message: "Invalid year" });
 
-    const [result] = await pool.query(
+    const m = Number(month);
+    const y = Number(year);
+    const b = Number(budget) || 0;
+
+    let parsed = expenses;
+    if (typeof parsed === 'string') {
+      try {
+        parsed = JSON.parse(parsed);
+      } catch {
+        parsed = [];
+      }
+    }
+    if (!Array.isArray(parsed)) parsed = [];
+
+    const normalized = parsed.map(item => ({
+      id: item?.id ?? Date.now(),
+      category: String(item?.category ?? "").trim(),
+      amount: Number(item?.amount) || 0,
+      date: String(item?.date ?? ""),
+    }));
+
+    const json = JSON.stringify(normalized);
+
+    await pool.query(
       `INSERT INTO expenses (user_id, month, year, budget, expenses_json)
        VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          budget = VALUES(budget),
          expenses_json = VALUES(expenses_json)`,
-      [userId, normalizedMonth, normalizedYear, normalizedBudget, expensesJson]
+      [userId, m, y, b, json]
     );
 
-    const [rows] = await pool.query(
-      "SELECT id, user_id, month, year, budget, expenses_json, created_at, updated_at FROM expenses WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
-      [userId, normalizedMonth, normalizedYear]
+    const [result] = await pool.query(
+      "SELECT id, month, year, budget, expenses_json FROM expenses WHERE user_id = ? AND month = ? AND year = ? LIMIT 1",
+      [userId, m, y]
     );
 
-    const entry = rows[0]
-      ? {
-          id: rows[0].id,
-          month: rows[0].month,
-          year: rows[0].year,
-          budget: Number(rows[0].budget),
-          expenses: parseJsonColumn(rows[0].expenses_json),
-          createdAt: rows[0].created_at,
-          updatedAt: rows[0].updated_at,
-        }
-      : null;
+    const row = result[0];
+    let expList = [];
+    try {
+      expList = typeof row.expenses_json === 'string' ? JSON.parse(row.expenses_json) : row.expenses_json;
+    } catch (e) {
+      expList = [];
+    }
 
-    return res.status(result.insertId ? 201 : 200).json({
-      message: "Expense entry saved successfully.",
-      entry,
+    return res.json({
+      message: "Saved",
+      entry: {
+        id: row.id,
+        month: row.month,
+        year: row.year,
+        budget: Number(row.budget),
+        expenses: expList,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }
     });
-  } catch (error) {
-    console.error("Save expense error:", error);
-    return res.status(500).json({ message: "Unable to save expense data.", error: error.message });
+  } catch (err) {
+    console.error("save expense:", err);
+    return res.status(500).json({ message: "Failed to save" });
   }
 }
