@@ -3,9 +3,9 @@ import { useDispatch } from 'react-redux'
 import { useNavigate, Link } from 'react-router-dom'
 import { Mail, Lock, AlertCircle, ArrowRight, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import axiosInstance from '../api/axios'
+import axiosInstance from '../api/axios.js'
 import notebookIcon from '../assets/open-notebook-pen-2.svg'
-import { login as authLogin } from '../store/authSlice'
+import { login as authLogin } from '../store/authSlice.js'
 
 function Login() {
   const dispatch = useDispatch()
